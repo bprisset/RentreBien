@@ -44,7 +44,11 @@ npm run start:go
 Compiler et lancer la development build Android locale :
 
 ```bash
+# emulateur
 npx expo run:android
+
+# ou en physique
+npx expo run:android --device
 ```
 
 La commande npm equivalente est :
