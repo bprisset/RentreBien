@@ -110,4 +110,3 @@ npm run submit:android
 - Remplacer les icones et splash screens dans `assets/images`.
 - Changer `android.package` dans `app.json` si tu veux un identifiant unique different de `com.rentrebien.app`.
 - Configurer les credentials Android dans EAS lors de la premiere build.
-# RentreBien
