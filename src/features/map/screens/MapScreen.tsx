@@ -2,6 +2,7 @@ import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useUserLocation } from '@/features/location';
+import { SobrietyDeclarationButton } from '@/features/map/components/SobrietyDeclarationButton';
 import { MapLegend } from '@/features/map/components/MapLegend';
 import { MapTopOverlay } from '@/features/map/components/MapTopOverlay';
 import { YeloMap } from '@/features/map/components/YeloMap';
@@ -35,6 +36,7 @@ export function MapScreen() {
       />
 
       <MapLegend bottomInset={insets.bottom} />
+      <SobrietyDeclarationButton bottomInset={insets.bottom} />
     </View>
   );
 }
