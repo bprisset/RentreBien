@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -12,12 +12,60 @@ import {
   type SobrietyLevel,
   type TransportModeId,
 } from '@/features/sobriety/constants/sobriety.constants';
+import {
+  loadSobrietyFormCache,
+  saveSobrietyFormCache,
+} from '@/features/sobriety/services/sobriety-cache.service';
 
 export function SobrietyDeclarationScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const [level, setLevel] = useState<SobrietyLevel | null>(null);
   const [selected, setSelected] = useState<TransportModeId[]>([]);
+  const [isCacheHydrated, setIsCacheHydrated] = useState(false);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    const restoreCache = async () => {
+      try {
+        const cache = await loadSobrietyFormCache();
+
+        if (!isMounted || cache === null) return;
+
+        setLevel(cache.level);
+        setSelected(cache.selected);
+
+        // TODO: retirer ce log une fois la persistance validée sur l'appareil.
+        if (__DEV__) console.info('[SobrietyCache] Formulaire restauré :', cache);
+      } catch (error) {
+        if (__DEV__) console.warn('[SobrietyCache] Échec de la restauration :', error);
+      } finally {
+        if (isMounted) setIsCacheHydrated(true);
+      }
+    };
+
+    void restoreCache();
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isCacheHydrated) return;
+
+    const cache = { level, selected };
+
+    void saveSobrietyFormCache(cache)
+      .then(() => {
+        // TODO: retirer ce log une fois la persistance validée sur l'appareil.
+        if (__DEV__) console.info('[SobrietyCache] Formulaire sauvegardé :', cache);
+      })
+      .catch((error: unknown) => {
+        if (__DEV__) console.warn('[SobrietyCache] Échec de la sauvegarde :', error);
+      });
+  }, [isCacheHydrated, level, selected]);
 
   const selectLevel = (nextLevel: SobrietyLevel) => {
     if (nextLevel === level) return;
