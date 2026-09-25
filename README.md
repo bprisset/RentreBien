@@ -2,23 +2,31 @@
 
 Application mobile React Native avec Expo, TypeScript, Expo Router et EAS.
 
+L'écran d'accueil affiche une carte Google Maps centrée par défaut sur La
+Rochelle, demande la géolocalisation et dessine le périmètre couvert par les
+tracés du réseau Yélo.
+
 ## Stack de base
 
 - Expo SDK 57
 - React Native 0.86
 - TypeScript strict
 - Expo Router avec routes dans `src/app`
+- `react-native-maps` pour l'affichage et la personnalisation de la carte
+- `expo-location` pour l'autorisation et la position de l'utilisateur
 - `expo-dev-client` pour les development builds
 - EAS Build configure pour Android en development, preview et production
 
 ## Structure source
 
-Le code Expo par defaut a ete retire. La base garde seulement :
+Le code est organisé par fonctionnalités afin de garder les responsabilités
+isolées :
 
 - `src/app/_layout.tsx` : layout racine Expo Router.
-- `src/app/index.tsx` : premier ecran minimal.
+- `src/app/index.tsx` : route légère qui délègue son rendu à la feature carte.
+- `src/features/map` : écran, composants et constantes de la carte Yélo.
+- `src/features/location` : hook, service natif et types de géolocalisation.
 - `src/components` : composants reutilisables.
-- `src/features` : modules par fonctionnalite.
 - `src/screens` : ecrans complexes si tu veux les separer des routes.
 - `src/hooks` : hooks React reutilisables.
 - `src/services` : appels API et integrations externes.
@@ -35,19 +43,26 @@ Installer les dependances :
 npm install
 ```
 
+Créer ensuite un fichier `.env.local` (ignoré par Git) à partir de
+`.env.example`, puis y mettre la clé du Maps SDK for Android :
+
+```dotenv
+GOOGLE_MAPS_ANDROID_API_KEY=VOTRE_CLE_GOOGLE_MAPS
+```
+
+La configuration de la clé étant native, il faut reconstruire la development
+build après son ajout ou sa modification. Expo Go ne permet pas de tester cette
+configuration native personnalisée.
+
 Lancer dans Expo Go :
 
 ```bash
 npm run start:go
 ```
 
-Compiler et lancer la development build Android locale :
+Compiler et lancer la development build sur un appareil Android physique :
 
 ```bash
-# emulateur
-npx expo run:android
-
-# ou en physique
 npx expo run:android --device
 ```
 
@@ -57,7 +72,7 @@ La commande npm equivalente est :
 npm run android
 ```
 
-Pour choisir un appareil Android branche ou un emulateur :
+Pour choisir explicitement l'appareil Android physique branché :
 
 ```bash
 npm run android:device
@@ -85,6 +100,23 @@ npm run eas:configure
 
 Cette commande peut ajouter `extra.eas.projectId` dans `app.json` apres connexion.
 
+Enregistrer la clé Google Maps dans l'environnement EAS de production :
+
+```bash
+npx eas env:set \
+  --name GOOGLE_MAPS_ANDROID_API_KEY \
+  --value "VOTRE_CLE_GOOGLE_MAPS" \
+  --environment production \
+  --visibility sensitive
+```
+
+Pour une development build ou une preview, répéter la commande avec
+`--environment development` ou `--environment preview`. Après la création du
+keystore Android EAS, ajouter dans Google Cloud une restriction d'application
+Android associant `com.rentrebien.app` à son empreinte SHA-1, puis limiter la
+clé au `Maps SDK for Android`. Une clé de développement séparée est recommandée
+si le certificat de développement n'a pas la même empreinte.
+
 Generer une build Android de developpement installable en APK :
 
 ```bash
@@ -97,10 +129,16 @@ Generer une preview Android installable en APK :
 npm run build:android:preview
 ```
 
-Generer une production Android en AAB pour Google Play :
+Générer l'APK de production installable et partageable par lien :
 
 ```bash
 npm run build:android:production
+```
+
+Générer, si nécessaire plus tard, un AAB pour Google Play :
+
+```bash
+npm run build:android:store
 ```
 
 Soumettre la production Android a Google Play :
@@ -114,3 +152,14 @@ npm run submit:android
 - Remplacer les icones et splash screens dans `assets/images`.
 - Changer `android.package` dans `app.json` si tu veux un identifiant unique different de `com.rentrebien.app`.
 - Configurer les credentials Android dans EAS lors de la premiere build.
+- Définir `GOOGLE_MAPS_ANDROID_API_KEY` dans les environnements EAS utilisés.
+- Restreindre la clé Google à `com.rentrebien.app`, au SHA-1 du certificat EAS
+  et au seul `Maps SDK for Android`.
+
+## Donnees du perimetre Yelo
+
+Le contour dans `src/features/map/constants/map.constants.ts` est une enveloppe visuelle calculée à
+partir des tracés du GTFS officiel du réseau Yélo, diffusé par
+Nouvelle-Aquitaine Mobilités sous licence ODbL :
+
+https://transport.data.gouv.fr/datasets/arrets-horaires-et-parcours-theoriques-des-reseaux-naq-lro-nva-m-1

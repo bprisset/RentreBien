@@ -7,17 +7,15 @@
       "android"
     ],
     "orientation": "portrait",
-    "icon": "./assets/images/icon.png",
+    "icon": "./assets/logo/logo_RentreBien.jpeg",
     "scheme": "rentrebien",
     "userInterfaceStyle": "automatic",
     "android": {
       "package": "com.rentrebien.app",
       "versionCode": 1,
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/images/android-icon-foreground.png",
-        "backgroundImage": "./assets/images/android-icon-background.png",
-        "monochromeImage": "./assets/images/android-icon-monochrome.png"
+        "backgroundColor": "#06111F",
+        "foregroundImage": "./assets/logo/logo_RentreBien.jpeg"
       },
       "predictiveBackGestureEnabled": false
     },
@@ -41,6 +39,12 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "49285537-01b3-4d51-a64f-9c62cc251ba1"
+      }
     }
   }
 }
