@@ -24,7 +24,11 @@ isolées :
 
 - `src/app/_layout.tsx` : layout racine Expo Router.
 - `src/app/index.tsx` : route légère qui délègue son rendu à la feature carte.
-- `src/features/map` : écran, composants et constantes de la carte Yélo.
+- `src/app/sobriety.tsx` : route de la déclaration de fin de soirée.
+- `src/features/map` : écran, composants et constantes de la carte Yélo, dont
+  le bouton d'accès à la déclaration de fin de soirée.
+- `src/features/sobriety` : déclaration de l'état de fin de soirée et moyens de
+  transport recommandés.
 - `src/features/location` : hook, service natif et types de géolocalisation.
 - `src/components` : composants reutilisables.
 - `src/screens` : ecrans complexes si tu veux les separer des routes.
