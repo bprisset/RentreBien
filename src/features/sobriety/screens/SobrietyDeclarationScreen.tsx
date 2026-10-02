@@ -162,7 +162,7 @@ export function SobrietyDeclarationScreen() {
           accessibilityRole="button"
           accessibilityState={{ disabled: level === null }}
           disabled={level === null}
-          onPress={router.back}
+          onPress={() => router.push('/addresses')}
           style={({ pressed }) => [
             styles.continueButton,
             level === null && styles.continueButtonDisabled,
