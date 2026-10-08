@@ -30,9 +30,14 @@ isolées :
 - `src/features/sobriety` : déclaration de l'état de fin de soirée et moyens de
   transport recommandés.
 - `src/features/location` : hook, service natif et types de géolocalisation.
+- `src/features/yelo` : appel à l'API RentreBien_API, hook et marqueurs carte
+  des stations Yélo à proximité (jaune/gris/rouge selon disponibilité).
+- `src/features/bus` : appel à l'API RentreBien_API, hook et marqueurs carte
+  des arrêts de bus à proximité (bleu si un départ est imminent, <5 min).
 - `src/components` : composants reutilisables.
 - `src/screens` : ecrans complexes si tu veux les separer des routes.
-- `src/hooks` : hooks React reutilisables.
+- `src/hooks` : hooks React reutilisables, dont `usePolledFetch` qui rafraîchit
+  les données Yélo et bus toutes les 60 secondes.
 - `src/services` : appels API et integrations externes.
 - `src/store` : etat global.
 - `src/lib` : utilitaires techniques.
@@ -57,6 +62,22 @@ GOOGLE_MAPS_ANDROID_API_KEY=VOTRE_CLE_GOOGLE_MAPS
 La configuration de la clé étant native, il faut reconstruire la development
 build après son ajout ou sa modification. Expo Go ne permet pas de tester cette
 configuration native personnalisée.
+
+Ajouter aussi l'URL de l'API RentreBien_API (voir le dépôt `RentreBien_API`) :
+
+```dotenv
+EXPO_PUBLIC_API_BASE_URL=http://localhost:8082/api
+```
+
+Cette variable est lue au runtime (prefixe `EXPO_PUBLIC_`), un simple reload
+suffit après modification, pas besoin de rebuild natif. Sur un appareil Android
+physique branché en USB, `localhost` désigne le téléphone lui-même : il faut
+rediriger son port vers celui du PC où tourne l'API (`docker compose up` dans
+`RentreBien_API`, exposée sur le port `8082`) :
+
+```bash
+adb reverse tcp:8082 tcp:8082
+```
 
 Lancer dans Expo Go :
 
