@@ -29,13 +29,18 @@ isolées :
 - `src/features/map` : écran, composants et constantes de la carte Yélo, dont
   le bouton d'accès à la déclaration de fin de soirée.
 - `src/features/sobriety` : déclaration de l'état de fin de soirée et moyens de
-  transport recommandés.
+  transport recommandés. Le moyen est choisi avec une sélection exclusive :
+  marche par défaut, vélo Yélo ou bus.
 - `src/features/addresses` : saisie du départ et de l'arrivée, tout au
   même endroit : écran, champs, hooks (`useAddressSuggestions` :
   autocomplétion ; `useDepartureArrival` : position actuelle, appui long sur la
   carte, inversion) et géocodage via la Géoplateforme IGN, restreint aux 28
-  communes de l'agglomération. « Calculer » journalise les deux adresses puis
-  revient à la carte.
+  communes de l'agglomération.
+- `src/features/itinerary` : appel à `/api/itineraire` avec le profil choisi,
+  normalisation de la réponse, résumé du trajet, tracé cartographique et
+  stations de prise et de restitution pour un vélo Yélo. Une fois confirmé,
+  le trajet peut être suivi en navigation : position GPS actualisée, caméra
+  orientée, progression, distance et durée restantes.
 - `src/features/location` : hook, service natif et types de géolocalisation.
 - `src/features/yelo` : appel à l'API RentreBien_API, hook et marqueurs carte
   des stations Yélo à proximité (jaune/gris/rouge selon disponibilité).

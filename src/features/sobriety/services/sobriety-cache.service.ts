@@ -10,7 +10,7 @@ const SOBRIETY_FORM_CACHE_KEY = '@rentrebien/sobriety-form';
 
 export type SobrietyFormCache = {
   level: SobrietyLevel | null;
-  selected: TransportModeId[];
+  selectedMode: TransportModeId;
 };
 
 function isSobrietyLevel(value: unknown): value is SobrietyLevel {
@@ -27,19 +27,28 @@ function isTransportModeId(value: unknown): value is TransportModeId {
   );
 }
 
-function isSobrietyFormCache(value: unknown): value is SobrietyFormCache {
-  if (typeof value !== 'object' || value === null) return false;
+function normalizeSobrietyFormCache(value: unknown): SobrietyFormCache | null {
+  if (typeof value !== 'object' || value === null) return null;
 
-  const candidate = value as Partial<SobrietyFormCache>;
+  const candidate = value as Partial<SobrietyFormCache> & { selected?: unknown };
   const hasValidLevel = candidate.level === null || isSobrietyLevel(candidate.level);
-  const hasValidSelection =
-    Array.isArray(candidate.selected) && candidate.selected.every(isTransportModeId);
 
-  return (
-    hasValidLevel &&
-    hasValidSelection &&
-    (candidate.level !== null || candidate.selected?.length === 0)
-  );
+  if (!hasValidLevel) return null;
+
+  if (isTransportModeId(candidate.selectedMode)) {
+    return { level: candidate.level ?? null, selectedMode: candidate.selectedMode };
+  }
+
+  // L'ancien cache autorisait plusieurs choix : on repart sur la marche afin
+  // d'appliquer sans ambiguïté la nouvelle valeur par défaut.
+  if (Array.isArray(candidate.selected) && candidate.selected.every(isTransportModeId)) {
+    return {
+      level: candidate.level ?? null,
+      selectedMode: 'walk',
+    };
+  }
+
+  return null;
 }
 
 export async function loadSobrietyFormCache(): Promise<SobrietyFormCache | null> {
@@ -49,7 +58,7 @@ export async function loadSobrietyFormCache(): Promise<SobrietyFormCache | null>
 
   try {
     const cache: unknown = JSON.parse(serializedCache);
-    return isSobrietyFormCache(cache) ? cache : null;
+    return normalizeSobrietyFormCache(cache);
   } catch {
     return null;
   }

@@ -1,11 +1,20 @@
-import { useRouter } from 'expo-router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { useUserLocation } from '@/features/location';
-import { DepartureArrivalFields } from '@/features/addresses/components/DepartureArrivalFields';
 import { AddressesMap } from '@/features/addresses/components/AddressesMap';
+import { DepartureArrivalFields } from '@/features/addresses/components/DepartureArrivalFields';
 import { useDepartureArrival } from '@/features/addresses/hooks/useDepartureArrival';
+import {
+  fetchItinerary,
+  isItineraryProfile,
+  ItinerarySummary,
+  NavigationHeader,
+  useNavigationLocation,
+  type Itinerary,
+} from '@/features/itinerary';
+import { useUserLocation } from '@/features/location';
 
 const MAP_TOP_PADDING = 230;
 const MAP_BOTTOM_PADDING = 96;
@@ -13,20 +22,119 @@ const MAP_BOTTOM_PADDING = 96;
 export function AddressesScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { profile: requestedProfile } = useLocalSearchParams<{ profile?: string }>();
   const location = useUserLocation();
   const trip = useDepartureArrival(location.coordinates);
   const departure = trip.departure.address;
   const arrival = trip.arrival.address;
+  const profile = isItineraryProfile(requestedProfile) ? requestedProfile : 'foot-walking';
+  const [itineraryResult, setItineraryResult] = useState<{
+    itinerary: Itinerary;
+    tripKey: string;
+  } | null>(null);
+  const [isCalculating, setIsCalculating] = useState(false);
+  const [isNavigating, setIsNavigating] = useState(false);
+  const [mapTopPadding, setMapTopPadding] = useState(insets.top + MAP_TOP_PADDING);
+  const requestController = useRef<AbortController | null>(null);
+  const tripKey = [
+    profile,
+    departure?.coordinates.latitude,
+    departure?.coordinates.longitude,
+    arrival?.coordinates.latitude,
+    arrival?.coordinates.longitude,
+  ].join('|');
+  const itinerary = itineraryResult?.tripKey === tripKey ? itineraryResult.itinerary : null;
+  const navigation = useNavigationLocation(isNavigating);
+  const navigationCoordinates = navigation.location?.coordinates ?? location.coordinates;
 
-  const calculate = () => {
+  useEffect(() => {
+    requestController.current?.abort();
+  }, [tripKey]);
+
+  useEffect(
+    () => () => {
+      const controller = requestController.current;
+      requestController.current = null;
+      controller?.abort();
+    },
+    [],
+  );
+
+  const calculate = async () => {
     if (!departure || !arrival) return;
 
-    if (__DEV__) {
-      console.info('[Addresses] Départ :', { label: departure.label, ...departure.coordinates });
-      console.info('[Addresses] Arrivée :', { label: arrival.label, ...arrival.coordinates });
+    requestController.current?.abort();
+    const controller = new AbortController();
+    requestController.current = controller;
+    setIsCalculating(true);
+    setItineraryResult(null);
+
+    try {
+      const nextItinerary = await fetchItinerary({
+        arrival: arrival.coordinates,
+        departure: departure.coordinates,
+        profile,
+        signal: controller.signal,
+      });
+
+      if (requestController.current === controller) {
+        setItineraryResult({ itinerary: nextItinerary, tripKey });
+      }
+    } catch (error) {
+      if (!(error instanceof Error && error.name === 'AbortError')) {
+        Alert.alert(
+          'Itinéraire indisponible',
+          error instanceof Error ? error.message : "Le calcul d'itinéraire a échoué.",
+        );
+      }
+    } finally {
+      if (requestController.current === controller) {
+        requestController.current = null;
+        setIsCalculating(false);
+      }
+    }
+  };
+
+  const startNavigation = () => {
+    if (!itinerary) return;
+
+    if (!location.hasPermission) {
+      Alert.alert(
+        'Localisation nécessaire',
+        'Active la localisation pour suivre ta position pendant le trajet.',
+        [
+          { style: 'cancel', text: 'Annuler' },
+          {
+            onPress: () => void location.handlePermissionAction(),
+            text: 'Activer',
+          },
+        ],
+      );
+      return;
     }
 
-    router.dismissTo('/');
+    setIsNavigating(true);
+  };
+
+  const confirmStopNavigation = () => {
+    Alert.alert('Arrêter le guidage ?', 'Le trajet calculé restera disponible.', [
+      { style: 'cancel', text: 'Continuer' },
+      { onPress: () => setIsNavigating(false), style: 'destructive', text: 'Arrêter' },
+    ]);
+  };
+
+  const handlePrimaryAction = () => {
+    if (isNavigating) {
+      confirmStopNavigation();
+      return;
+    }
+
+    if (itinerary) {
+      startNavigation();
+      return;
+    }
+
+    void calculate();
   };
 
   return (
@@ -34,39 +142,63 @@ export function AddressesScreen() {
       <AddressesMap
         bottomPadding={insets.bottom + MAP_BOTTOM_PADDING}
         showsUserLocation={location.hasPermission}
-        topPadding={insets.top + MAP_TOP_PADDING}
+        topPadding={mapTopPadding}
         trip={trip}
+        itinerary={itinerary}
+        isNavigating={isNavigating}
+        navigationLocation={navigation.location}
       />
 
-      <View style={[styles.panel, { paddingTop: insets.top + 8 }]}>
+      <View
+        onLayout={(event) => setMapTopPadding(event.nativeEvent.layout.height + 12)}
+        style={[styles.panel, { paddingTop: insets.top + 8 }]}>
         <View style={styles.header}>
           <Pressable
-            accessibilityLabel="Revenir à la déclaration"
+            accessibilityLabel={isNavigating ? 'Arrêter le guidage' : 'Revenir à la déclaration'}
             accessibilityRole="button"
             hitSlop={10}
-            onPress={router.back}
+            onPress={isNavigating ? confirmStopNavigation : router.back}
             style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}>
-            <Text style={styles.backIcon}>‹</Text>
+            <Text style={styles.backIcon}>{isNavigating ? '×' : '‹'}</Text>
           </Pressable>
-          <Text style={styles.headerTitle}>Mon trajet</Text>
+          <Text style={styles.headerTitle}>
+            {isNavigating ? 'Navigation en cours' : 'Mon trajet'}
+          </Text>
         </View>
 
-        <DepartureArrivalFields trip={trip} />
+        {isNavigating && itinerary ? (
+          <NavigationHeader
+            coordinates={navigationCoordinates}
+            itinerary={itinerary}
+            trackingError={navigation.error}
+          />
+        ) : (
+          <>
+            <DepartureArrivalFields trip={trip} />
+            {itinerary ? <ItinerarySummary itinerary={itinerary} /> : null}
+          </>
+        )}
       </View>
 
       <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 12) + 12 }]}>
         <Pressable
           accessibilityRole="button"
-          accessibilityState={{ disabled: !trip.isComplete }}
-          disabled={!trip.isComplete}
-          onPress={calculate}
+          accessibilityState={{ busy: isCalculating, disabled: !trip.isComplete || isCalculating }}
+          disabled={!trip.isComplete || isCalculating}
+          onPress={handlePrimaryAction}
           style={({ pressed }) => [
             styles.calculateButton,
-            !trip.isComplete && styles.calculateButtonDisabled,
+            isNavigating && styles.stopButton,
+            (!trip.isComplete || isCalculating) && styles.calculateButtonDisabled,
             pressed && styles.pressed,
           ]}>
-          <Text style={[styles.calculateText, !trip.isComplete && styles.calculateTextDisabled]}>
-            Calculer
+          {isCalculating ? <ActivityIndicator color="#64748B" size="small" /> : null}
+          <Text
+            style={[
+              styles.calculateText,
+              (!trip.isComplete || isCalculating) && styles.calculateTextDisabled,
+            ]}>
+            {isCalculating ? 'Calcul en cours…' : isNavigating ? 'Arrêter' : itinerary ? 'Démarrer' : 'Calculer'}
           </Text>
         </Pressable>
       </View>
@@ -128,6 +260,8 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
   },
   calculateButton: {
+    flexDirection: 'row',
+    gap: 8,
     minHeight: 50,
     alignItems: 'center',
     justifyContent: 'center',
@@ -137,6 +271,9 @@ const styles = StyleSheet.create({
   },
   calculateButtonDisabled: {
     backgroundColor: '#E2E8F0',
+  },
+  stopButton: {
+    backgroundColor: '#DC2626',
   },
   calculateText: {
     color: '#FFFFFF',
