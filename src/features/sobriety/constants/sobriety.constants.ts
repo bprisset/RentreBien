@@ -1,3 +1,5 @@
+import type { ItineraryProfile } from '@/features/itinerary/types/itinerary.types';
+
 /** États de fin de soirée déclarables, exclusifs entre eux. */
 export enum SobrietyLevel {
   Sober = 0,
@@ -14,7 +16,7 @@ export type TransportOption = {
   isDiscouraged: boolean;
   isSelected: boolean;
   label: string;
-  /** Phrase affichée sous une tuile décochée. */
+  /** Phrase affichée lorsque ce moyen est déconseillé. */
   reason: string | null;
 };
 
@@ -38,16 +40,22 @@ export const SOBRIETY_LEVELS: { hint: string; label: string; level: SobrietyLeve
 
 export const TRANSPORT_MODES: { icon: string; id: TransportModeId; label: string }[] = [
   { icon: '🚶', id: 'walk', label: 'Marche' },
-  { icon: '🚲', id: 'bike', label: 'Vélo' },
+  { icon: '🚲', id: 'bike', label: 'Vélo Yélo' },
   { icon: '🚌', id: 'bus', label: 'Bus' },
 ];
+
+export const TRANSPORT_PROFILES: Record<TransportModeId, ItineraryProfile> = {
+  walk: 'foot-walking',
+  bike: 'cycling',
+  bus: 'bus',
+};
 
 const BIKE_LAW_REASON = 'Conduire un vélo alcoolisé est sanctionné par la loi.';
 
 /**
- * Matrice de recommandation de l'US 2 : `null` = recommandé donc pré-coché,
- * une phrase = déconseillé donc décoché, avec sa raison. Table unique de
- * vérité, la modifier suffit à changer le comportement de l'écran.
+ * Matrice de recommandation de l'US 2 : `null` = recommandé, une phrase =
+ * déconseillé avec sa raison. Table unique de vérité, la modifier suffit à
+ * changer les badges et les avertissements de l'écran.
  */
 export const TRANSPORT_ADVICE_MATRIX: Record<
   SobrietyLevel,
@@ -57,5 +65,3 @@ export const TRANSPORT_ADVICE_MATRIX: Record<
   [SobrietyLevel.Drinking]: { walk: null, bike: BIKE_LAW_REASON, bus: null },
   [SobrietyLevel.Drunk]: { walk: "Marcher seul en état d'ivresse expose aux chutes et aux accidents.", bike: BIKE_LAW_REASON, bus: null },
 };
-
-export const MANUALLY_REMOVED_REASON = 'Recommandé dans ton état, retiré de ta sélection.';

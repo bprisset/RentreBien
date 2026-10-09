@@ -7,20 +7,20 @@ import type {
 
 
 type TransportModeTileProps = {
-  onToggle: (mode: TransportModeId) => void;
+  onSelect: (mode: TransportModeId) => void;
   option: TransportOption;
 };
 
-export function TransportModeTile({ onToggle, option }: TransportModeTileProps) {
+export function TransportModeTile({ onSelect, option }: TransportModeTileProps) {
   const { isDiscouraged, isSelected } = option;
 
   return (
     <Pressable
       accessibilityHint={option.reason ?? undefined}
       accessibilityLabel={option.label}
-      accessibilityRole="checkbox"
+      accessibilityRole="radio"
       accessibilityState={{ checked: isSelected }}
-      onPress={() => onToggle(option.id)}
+      onPress={() => onSelect(option.id)}
       style={({ pressed }) => [
         styles.tile,
         isSelected && styles.tileSelected,
@@ -39,8 +39,8 @@ export function TransportModeTile({ onToggle, option }: TransportModeTileProps) 
           </View>
         </View>
 
-        <View style={[styles.checkbox, isSelected && styles.checkboxSelected]}>
-          {isSelected ? <Text style={styles.checkmark}>✓</Text> : null}
+        <View style={[styles.radio, isSelected && styles.radioSelected]}>
+          {isSelected ? <View style={styles.radioDot} /> : null}
         </View>
       </View>
 
@@ -107,24 +107,23 @@ const styles = StyleSheet.create({
   badgeTextDiscouraged: {
     color: '#9A3412',
   },
-  checkbox: {
+  radio: {
     alignItems: 'center',
     justifyContent: 'center',
     width: 24,
     height: 24,
     borderWidth: 2,
     borderColor: '#94A3B8',
-    borderRadius: 8,
+    borderRadius: 12,
   },
-  checkboxSelected: {
+  radioSelected: {
     borderColor: '#208AEF',
-    backgroundColor: '#208AEF',
   },
-  checkmark: {
-    color: '#FFFFFF',
-    fontSize: 15,
-    fontWeight: '900',
-    lineHeight: 18,
+  radioDot: {
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    backgroundColor: '#208AEF',
   },
   reason: {
     color: '#475569',

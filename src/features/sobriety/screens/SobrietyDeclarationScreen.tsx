@@ -6,9 +6,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SobrietyLevelSelector } from '@/features/sobriety/components/SobrietyLevelSelector';
 import { TransportModeTile } from '@/features/sobriety/components/TransportModeTile';
 import {
-  MANUALLY_REMOVED_REASON,
   TRANSPORT_ADVICE_MATRIX,
   TRANSPORT_MODES,
+  TRANSPORT_PROFILES,
   type SobrietyLevel,
   type TransportModeId,
 } from '@/features/sobriety/constants/sobriety.constants';
@@ -21,7 +21,7 @@ export function SobrietyDeclarationScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const [level, setLevel] = useState<SobrietyLevel | null>(null);
-  const [selected, setSelected] = useState<TransportModeId[]>([]);
+  const [selectedMode, setSelectedMode] = useState<TransportModeId>('walk');
   const [isCacheHydrated, setIsCacheHydrated] = useState(false);
 
   useEffect(() => {
@@ -34,7 +34,7 @@ export function SobrietyDeclarationScreen() {
         if (!isMounted || cache === null) return;
 
         setLevel(cache.level);
-        setSelected(cache.selected);
+        setSelectedMode(cache.selectedMode);
 
         // TODO: retirer ce log une fois la persistance validée sur l'appareil.
         if (__DEV__) console.info('[SobrietyCache] Formulaire restauré :', cache);
@@ -55,7 +55,7 @@ export function SobrietyDeclarationScreen() {
   useEffect(() => {
     if (!isCacheHydrated) return;
 
-    const cache = { level, selected };
+    const cache = { level, selectedMode };
 
     void saveSobrietyFormCache(cache)
       .then(() => {
@@ -65,39 +65,37 @@ export function SobrietyDeclarationScreen() {
       .catch((error: unknown) => {
         if (__DEV__) console.warn('[SobrietyCache] Échec de la sauvegarde :', error);
       });
-  }, [isCacheHydrated, level, selected]);
+  }, [isCacheHydrated, level, selectedMode]);
 
   const selectLevel = (nextLevel: SobrietyLevel) => {
     if (nextLevel === level) return;
 
-    // Changer d'état repart des valeurs par défaut et perd les ajustements.
+    // Changer d'état repart sur le moyen par défaut.
     setLevel(nextLevel);
-    setSelected(
-      TRANSPORT_MODES.filter((mode) => !TRANSPORT_ADVICE_MATRIX[nextLevel][mode.id]).map(
-        (mode) => mode.id,
-      ),
-    );
+    setSelectedMode('walk');
   };
 
-  const toggleMode = (mode: TransportModeId) => {
-    if (level === null) return;
-
-    if (selected.includes(mode)) {
-      setSelected(selected.filter((id) => id !== mode));
-      return;
-    }
+  const selectMode = (mode: TransportModeId) => {
+    if (level === null || mode === selectedMode) return;
 
     const discouragedReason = TRANSPORT_ADVICE_MATRIX[level][mode];
 
     if (!discouragedReason) {
-      setSelected([...selected, mode]);
+      setSelectedMode(mode);
       return;
     }
 
     Alert.alert('Moyen déconseillé', `${discouragedReason}\n\nConfirmer quand même ?`, [
       { style: 'cancel', text: 'Annuler' },
-      { onPress: () => setSelected((current) => [...current, mode]), text: 'Confirmer' },
+      { onPress: () => setSelectedMode(mode), text: 'Confirmer' },
     ]);
+  };
+
+  const openAddresses = () => {
+    router.push({
+      pathname: '/addresses',
+      params: { profile: TRANSPORT_PROFILES[selectedMode] },
+    });
   };
 
   return (
@@ -135,19 +133,17 @@ export function SobrietyDeclarationScreen() {
             <View style={styles.options}>
               {TRANSPORT_MODES.map((mode) => {
                 const discouragedReason = TRANSPORT_ADVICE_MATRIX[level][mode.id];
-                const isSelected = selected.includes(mode.id);
+                const isSelected = selectedMode === mode.id;
 
                 return (
                   <TransportModeTile
                     key={mode.id}
-                    onToggle={toggleMode}
+                    onSelect={selectMode}
                     option={{
                       ...mode,
                       isDiscouraged: discouragedReason !== null,
                       isSelected,
-                      reason:
-                        discouragedReason ??
-                        (isSelected ? null : MANUALLY_REMOVED_REASON),
+                      reason: discouragedReason,
                     }}
                   />
                 );
@@ -162,7 +158,7 @@ export function SobrietyDeclarationScreen() {
           accessibilityRole="button"
           accessibilityState={{ disabled: level === null }}
           disabled={level === null}
-          onPress={() => router.push('/addresses')}
+          onPress={openAddresses}
           style={({ pressed }) => [
             styles.continueButton,
             level === null && styles.continueButtonDisabled,
